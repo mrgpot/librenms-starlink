@@ -14,12 +14,12 @@ $clientSecret = trim((string) $deviceModel->getAttrib('starlink_client_secret'))
 if ($clientId === '' || $clientSecret === '') {
     return;
 }
-$base = 'https://starlink.com';
 
+$base = 'https://' . 'starlink.com';
 $cacheKey = 'starlink_api_token_' . $device['device_id'];
 $token = Cache::get($cacheKey);
 
-$fetchToken = function () use ($clientId, $clientSecret, $cacheKey) {
+$fetchToken = function () use ($base, $clientId, $clientSecret, $cacheKey) {
     $resp = Http::asForm()->timeout(15)->post($base . '/api/auth/connect/token', [
         'client_id' => $clientId,
         'client_secret' => $clientSecret,
@@ -42,12 +42,12 @@ if (!$token) {
     return;
 }
 
-$apiGet = function (string $url) use (&$token, $fetchToken) {
-    $resp = Http::withToken($token)->acceptJson()->timeout(20)->get($url);
+$apiGet = function (string $path) use ($base, &$token, $fetchToken) {
+    $resp = Http::withToken($token)->acceptJson()->timeout(20)->get($base . $path);
     if ($resp->status() === 401) {
         $token = $fetchToken();
         if ($token) {
-            $resp = Http::withToken($token)->acceptJson()->timeout(20)->get($url);
+            $resp = Http::withToken($token)->acceptJson()->timeout(20)->get($base . $path);
         }
     }
     return $resp->successful() ? $resp->json() : null;
@@ -57,7 +57,7 @@ $apiGet = function (string $url) use (&$token, $fetchToken) {
 $serviceLines = [];
 $page = 0;
 do {
-    $slResp = $apiGet($base . "/api/public/v2/service-lines?limit=100&page={$page}");
+    $slResp = $apiGet("/api/public/v2/service-lines?limit=100&page={$page}");
     $items = $slResp['content']['results'] ?? [];
     foreach ($items as $sl) {
         if (!empty($sl['serviceLineNumber'])) {
@@ -72,7 +72,7 @@ do {
 $terminals = [];
 $page = 0;
 do {
-    $utResp = $apiGet($base . "/api/public/v2/user-terminals?limit=100&page={$page}");
+    $utResp = $apiGet("/api/public/v2/user-terminals?limit=100&page={$page}");
     $items = $utResp['content']['results'] ?? [];
     foreach ($items as $ut) {
         if (!empty($ut['userTerminalId'])) {
@@ -119,7 +119,6 @@ if ($telemResp->successful()) {
     }
 }
 
-// Cache latest telemetry & alert enums for StarlinkApi::pollOS() Eventlog processing
 Cache::put('starlink_latest_telemetry_' . $device['device_id'], [
     'terminals' => $terminals,
     'serviceLines' => $serviceLines,
@@ -153,7 +152,6 @@ foreach ($terminals as $utId => $ut) {
     $obstr = ($tRow !== null && isset($uCols['ObstructionPercentTime'])) ? round(((float) $tRow[$uCols['ObstructionPercentTime']]) * 100, 2) : null;
     $swVer = ($tRow !== null && isset($uCols['RunningSoftwareVersion'])) ? (string) $tRow[$uCols['RunningSoftwareVersion']] : '';
 
-    // Integrate Mbps * 300s / 8 into cumulative byte counters for LibreNMS RRD rate calculation
     $counterKey = "starlink_octets_{$device['device_id']}_{$utId}";
     $prevCounters = Cache::get($counterKey, ['in' => 0, 'out' => 0]);
     $inOctets = (int) ($prevCounters['in'] + round(($dlMbps * 1000000 / 8) * 300));
