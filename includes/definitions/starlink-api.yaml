@@ -1,0 +1,5 @@
+os: starlink-api
+text: 'Starlink Enterprise API'
+type: network
+icon: starlink-api
+group: starlink
