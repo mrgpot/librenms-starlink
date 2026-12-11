@@ -14,12 +14,13 @@ $clientSecret = trim((string) $deviceModel->getAttrib('starlink_client_secret'))
 if ($clientId === '' || $clientSecret === '') {
     return;
 }
+$base = 'https://starlink.com';
 
 $cacheKey = 'starlink_api_token_' . $device['device_id'];
 $token = Cache::get($cacheKey);
 
 $fetchToken = function () use ($clientId, $clientSecret, $cacheKey) {
-    $resp = Http::asForm()->timeout(15)->post('https://starlink.com', [
+    $resp = Http::asForm()->timeout(15)->post($base . '/api/auth/connect/token', [
         'client_id' => $clientId,
         'client_secret' => $clientSecret,
         'grant_type' => 'client_credentials',
@@ -56,7 +57,7 @@ $apiGet = function (string $url) use (&$token, $fetchToken) {
 $serviceLines = [];
 $page = 0;
 do {
-    $slResp = $apiGet("https://starlink.com{$page}");
+    $slResp = $apiGet($base . "/api/public/v2/service-lines?limit=100&page={$page}");
     $items = $slResp['content']['results'] ?? [];
     foreach ($items as $sl) {
         if (!empty($sl['serviceLineNumber'])) {
@@ -71,7 +72,7 @@ do {
 $terminals = [];
 $page = 0;
 do {
-    $utResp = $apiGet("https://starlink.com{$page}");
+    $utResp = $apiGet($base . "/api/public/v2/user-terminals?limit=100&page={$page}");
     $items = $utResp['content']['results'] ?? [];
     foreach ($items as $ut) {
         if (!empty($ut['userTerminalId'])) {
@@ -83,14 +84,14 @@ do {
 } while (!$isLast && $page < 20);
 
 // 3. Fetch Telemetry Stream batch
-$telemResp = Http::withToken($token)->acceptJson()->timeout(20)->post('https://starlink.com', [
+$telemResp = Http::withToken($token)->acceptJson()->timeout(20)->post($base . '/api/public/v2/telemetry/stream', [
     'batchSize' => 500,
     'maxLingerMs' => 1500,
 ]);
 if ($telemResp->status() === 401) {
     $token = $fetchToken();
     if ($token) {
-        $telemResp = Http::withToken($token)->acceptJson()->timeout(20)->post('https://starlink.com', [
+        $telemResp = Http::withToken($token)->acceptJson()->timeout(20)->post($base . '/api/public/v2/telemetry/stream', [
             'batchSize' => 500,
             'maxLingerMs' => 1500,
         ]);
