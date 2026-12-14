@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="${LIBRENMS_DIR:-/opt/librenms}"
 
@@ -14,7 +13,6 @@ ln -sfn "${REPO_DIR}/includes/discovery/ports/starlink-api.inc.php" "${APP_DIR}/
 ln -sfn "${REPO_DIR}/includes/polling/ports/os/starlink-api.inc.php" "${APP_DIR}/includes/polling/ports/os/starlink-api.inc.php"
 ln -sfn "${REPO_DIR}/LibreNMS/OS/StarlinkApi.php" "${APP_DIR}/LibreNMS/OS/StarlinkApi.php"
 ln -sfn "${REPO_DIR}/LibreNMS/Modules/Ports.php" "${APP_DIR}/LibreNMS/Modules/Ports.php"
-ln -sfn "${REPO_DIR}/LibreNMS/Modules/Os.php" "${APP_DIR}/LibreNMS/Modules/Os.php"
 
 if [ -f "${REPO_DIR}/html/images/os/starlink-api.png" ]; then
     cp -f "${REPO_DIR}/html/images/os/starlink-api.png" "${APP_DIR}/html/images/os/starlink-api.png"
@@ -24,9 +22,24 @@ fi
 php -r '
     $f = $argv[1] . "/includes/discovery/ports.inc.php";
     $s = file_get_contents($f);
-    $hook = "\nif (\$device[\"os\"] == \"starlink-api\") {\n    require base_path(\"includes/discovery/ports/starlink-api.inc.php\");\n}\n";
-    if (strpos($s, "starlink-api.inc.php") === false) {
-        $s = str_replace("//Get Bison ports", $hook . "\n//Get Bison ports", $s);
+    $snmpBlock = "\$port_stats = [];\n"
+        . "\$port_stats = snmpwalk_cache_oid(\$device, \x27ifDescr\x27, \$port_stats, \x27IF-MIB\x27, null, \$descrSnmpFlags);\n"
+        . "\$port_stats = snmpwalk_cache_oid(\$device, \x27ifName\x27, \$port_stats, \x27IF-MIB\x27);\n"
+        . "\$port_stats = snmpwalk_cache_oid(\$device, \x27ifAlias\x27, \$port_stats, \x27IF-MIB\x27);\n"
+        . "\$port_stats = snmpwalk_cache_oid(\$device, \x27ifType\x27, \$port_stats, \x27IF-MIB\x27, null, \$typeSnmpFlags);\n"
+        . "\$port_stats = snmpwalk_cache_oid(\$device, \x27ifOperStatus\x27, \$port_stats, \x27IF-MIB\x27, null, \$operStatusSnmpFlags);";
+    $starlinkBlock = "\$port_stats = [];\n"
+        . "if (\$device[\x27os\x27] === \x27starlink-api\x27) {\n"
+        . "    require base_path(\x27includes/discovery/ports/starlink-api.inc.php\x27);\n"
+        . "} else {\n"
+        . "    \$port_stats = snmpwalk_cache_oid(\$device, \x27ifDescr\x27, \$port_stats, \x27IF-MIB\x27, null, \$descrSnmpFlags);\n"
+        . "    \$port_stats = snmpwalk_cache_oid(\$device, \x27ifName\x27, \$port_stats, \x27IF-MIB\x27);\n"
+        . "    \$port_stats = snmpwalk_cache_oid(\$device, \x27ifAlias\x27, \$port_stats, \x27IF-MIB\x27);\n"
+        . "    \$port_stats = snmpwalk_cache_oid(\$device, \x27ifType\x27, \$port_stats, \x27IF-MIB\x27, null, \$typeSnmpFlags);\n"
+        . "    \$port_stats = snmpwalk_cache_oid(\$device, \x27ifOperStatus\x27, \$port_stats, \x27IF-MIB\x27, null, \$operStatusSnmpFlags);\n"
+        . "}";
+    if (strpos($s, "starlink-api.inc.php") === false && strpos($s, $snmpBlock) !== false) {
+        $s = str_replace($snmpBlock, $starlinkBlock, $s);
         file_put_contents($f, $s);
     }
 
