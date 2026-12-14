@@ -53,6 +53,19 @@ php -r '
     }
 ' "${APP_DIR}"
 
+php -r '
+    $rf = $argv[1] . "/LibreNMS/Exceptions/RrdException.php";
+    if (is_file($rf)) {
+        $rs = file_get_contents($rf);
+        $rrdTarget = "if (str_contains(\$error, \x27No such file\x27)) {";
+        $rrdReplacement = "if (str_contains(\$error, \x27No such file\x27) || str_contains(\$error, \x27stat failed with error 0\x27)) {";
+        if (strpos($rs, "stat failed with error 0") === false && strpos($rs, $rrdTarget) !== false) {
+            $rs = str_replace($rrdTarget, $rrdReplacement, $rs);
+            file_put_contents($rf, $rs);
+        }
+    }
+' "${APP_DIR}"
+
 rm -f "${APP_DIR}/bootstrap/cache/os_defs.json" "${APP_DIR}/cache/os_defs.cache"
 
 echo "Starlink Enterprise API installation complete."
