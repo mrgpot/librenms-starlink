@@ -187,23 +187,32 @@ class StarlinkApi extends OS implements OSPolling
         if ($nick === '') {
             $nick = trim((string) ($sl['nickname'] ?? ''));
         }
-        $ifName = ($nick !== '') ? "{$nick} ({$rawUtId})" : $rawUtId;
+        $kitSerial = trim((string) ($ut['kitSerialNumber'] ?? ''));
+        if ($nick !== '') {
+            $ifName = $nick;
+        } elseif ($kitSerial !== '') {
+            $ifName = $kitSerial;
+        } elseif ($slNum !== '') {
+            $ifName = $slNum;
+        } else {
+            $ifName = $rawUtId;
+        }
 
         $isActive = ($slNum !== '') ? (bool) ($sl['active'] ?? true) : false;
         $dropRate = ($tRow !== null && isset($uCols['PingDropRateAvg'])) ? (float) $tRow[$uCols['PingDropRateAvg']] : null;
         $latency = ($tRow !== null && isset($uCols['PingLatencyMsAvg'])) ? round((float) $tRow[$uCols['PingLatencyMsAvg']], 1) : null;
         $obstr = ($tRow !== null && isset($uCols['ObstructionPercentTime'])) ? round(((float) $tRow[$uCols['ObstructionPercentTime']]) * 100, 2) : null;
-        $swVer = ($tRow !== null && isset($uCols['RunningSoftwareVersion'])) ? (string) $tRow[$uCols['RunningSoftwareVersion']] : '';
+        $sigQual = ($tRow !== null && isset($uCols['SignalQuality'])) ? round(((float) $tRow[$uCols['SignalQuality']]) * 100, 0) : null;
         $isOnline = $isActive && ($tRow !== null) && ($dropRate === null || $dropRate < 0.95);
 
         $aliasParts = [];
         if ($slNum !== '') { $aliasParts[] = "SL: {$slNum}"; }
-        if (!empty($ut['kitSerialNumber'])) { $aliasParts[] = 'Kit: ' . $ut['kitSerialNumber']; }
+        if ($kitSerial !== '') { $aliasParts[] = "Kit: {$kitSerial}"; }
         if ($ipv4 !== '') { $aliasParts[] = "IP: {$ipv4}"; }
         if ($latency !== null && $isOnline) { $aliasParts[] = "Ping: {$latency}ms"; }
         if ($dropRate !== null && $dropRate > 0) { $aliasParts[] = 'Loss: ' . round($dropRate * 100, 1) . '%'; }
         if ($obstr !== null) { $aliasParts[] = "Obstr: {$obstr}%"; }
-        if ($swVer !== '') { $aliasParts[] = "SW: {$swVer}"; }
+        if ($sigQual !== null && $isOnline) { $aliasParts[] = "Sig: {$sigQual}%"; }
 
         $entry = [
             'ifName' => $ifName,
