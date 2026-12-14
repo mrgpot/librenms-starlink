@@ -147,7 +147,7 @@ class StarlinkApi extends OS implements OSPolling
                 if ($dtype === 'u') {
                     $rolling['rows'][$normId] = ['seen_at' => $now, 'row' => $row];
                 } elseif ($dtype === 'i' && isset($iCols['Ipv4']) && !empty($row[$iCols['Ipv4']])) {
-                    $rolling['ipv4'][$normId] = (string) $row[$iCols['Ipv4']];
+                    $ipVal = $row[$iCols['Ipv4']]; $rolling['ipv4'][$normId] = is_array($ipVal) ? implode(', ', array_filter($ipVal)) : (string) $ipVal;
                 }
             }
             if (count($values) < 500) {
